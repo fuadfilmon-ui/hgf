@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keno Pro MAX</title>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+:root {
+--bg:#0f0f0f;
+--gold:#f39c12;
+--green:#27ae60;
+--red:#e74c3c;
+}
+
+body{
+margin:0;
+padding:5px;
+background:var(--bg);
+color:#fff;
+font-family:sans-serif;
+overflow:hidden; /* 🚫 NO SCROLL */
+}
+
+.header{
+text-align:center;
+padding:8px;
+}
+
+.balance{
+color:var(--gold);
+font-size:22px;
+font-weight:bold;
+}
+
+/* 🎯 DRAW HISTORY */
+.history{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:4px;
+min-height:40px;
+margin-bottom:5px;
+}
+
+.ball{
+background:#222;
+padding:6px;
+border-radius:5px;
+font-size:12px;
+}
+
+.ball.drawn{background:var(--red);}
+.ball.hit{background:var(--green);}
+
+/* GRID */
+.grid{
+display:grid;
+grid-template-columns:repeat(8,1fr);
+gap:4px;
+height:45vh;
+}
+
+.num{
+background:#222;
+text-align:center;
+padding:8px;
+border-radius:5px;
+font-size:12px;
+}
+
+.num.selected{background:var(--gold);color:#000;}
+.num.drawn{background:var(--red);}
+.num.hit{background:var(--green);}
+
+/* CONTROLS */
+.controls{
+position:absolute;
+bottom:5px;
+left:5px;
+right:5px;
+}
+
+.btn{
+width:100%;
+padding:10px;
+border:none;
+border-radius:8px;
+margin-top:4px;
+font-weight:bold;
+}
+
+.play{background:var(--gold);}
+.dep{background:var(--green);}
+.with{background:var(--red);}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+<div class="balance"><span id="bal">50</span> ETB</div>
+</div>
+
+<div class="history" id="history"></div>
+
+<div class="grid" id="grid"></div>
+
+<div class="controls">
+<input type="number" id="bet" value="10" min="10" style="width:100%;padding:8px;border-radius:8px;">
+<button class="btn play" onclick="play()">🎰 PLAY</button>
+<button class="btn dep">Deposit</button>
+<button class="btn with">Withdraw</button>
+</div>
+
+<script>
+let balance=Number(localStorage.getItem("bal"))||50;
+let selected=new Set();
+let playing=false;
+
+function save(){
+localStorage.setItem("bal",balance);
+bal.innerText=balance.toFixed(2);
+}
+save();
+
+// GRID
+for(let i=1;i<=80;i++){
+let d=document.createElement("div");
+d.className="num";
+d.innerText=i;
+
+d.onclick=()=>{
+if(playing)return;
+
+if(selected.has(i)){
+selected.delete(i);
+d.classList.remove("selected");
+}else if(selected.size<5){
+selected.add(i);
+d.classList.add("selected");
+}
+};
+
+grid.appendChild(d);
+}
+
+// 🎯 CONTROLLED RESULT
+function generateWinners(){
+
+let winners=[];
+
+// 🎯 if 2 numbers → give fair chance
+if(selected.size==2){
+
+let arr=[...selected];
+
+// 50% win
+if(Math.random()<0.5){
+winners.push(...arr);
+}
+
+}
+
+// 🎯 if 5 numbers → mostly lose
+if(selected.size==5){
+
+let arr=[...selected];
+
+// only rare win
+if(Math.random()<0.1){
+winners.push(...arr.slice(0,4));
+}
+
+}
+
+// fill remaining
+while(winners.length<20){
+let n=Math.floor(Math.random()*80)+1;
+if(!winners.includes(n)) winners.push(n);
+}
+
+return winners;
+}
+
+// 🎰 PLAY
+async function play(){
+
+let bet=Number(bet.value);
+
+if(selected.size<2)return alert("2+ numbers!");
+if(balance<bet)return alert("No balance!");
+
+balance-=bet;
+save();
+playing=true;
+
+// reset
+history.innerHTML="";
+document.querySelectorAll('.num').forEach(n=>{
+n.classList.remove("drawn","hit");
+});
+
+// winners
+let winners=generateWinners();
+
+// draw
+for(let n of winners){
+
+// history ball
+let b=document.createElement("div");
+b.className="ball";
+b.innerText=n;
+history.appendChild(b);
+
+// grid highlight
+let el=[...document.querySelectorAll('.num')]
+.find(x=>Number(x.innerText)==n);
+
+if(el){
+if(selected.has(n)){
+el.classList.add("hit");
+b.classList.add("hit");
+}else{
+el.classList.add("drawn");
+b.classList.add("drawn");
+}
+}
+
+// delay
+await new Promise(r=>setTimeout(r,1000));
+}
+
+// result
+let hit=[...selected].filter(x=>winners.includes(x)).length;
+let win=0;
+
+if(selected.size==2){
+if(hit==2) win=bet*3;
+if(hit==1) win=bet;
+}
+
+if(selected.size==5){
+if(hit>=4) win=bet*2;
+}
+
+// payout
+if(win>0){
+balance+=win;
+alert("🎉 WIN "+win);
+}else{
+alert("😢 LOST");
+}
+
+save();
+playing=false;
+}
+</script>
+
+</body>
+</html>
